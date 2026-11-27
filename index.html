@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Glücksrad mit Ella</title>
+<link rel="preload" href="fonts/fredoka-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Fredoka (SIL Open Font License, see fonts/OFL.txt), stored locally so the game works offline */
+  @font-face{
+    font-family:'Fredoka';font-style:normal;font-weight:300 700;font-display:swap;
+    src:url(fonts/fredoka-latin-wght.woff2) format('woff2');
+  }
+  :root{--ink:#4a4063;--ink-soft:#8a82a3;--pink:#ffc8dd;--pink-d:#ff9fc4;--blue:#bde0fe;--mint:#c7f2e3;--yellow:#fff3b0;--white:#fffdfa}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    font-family:'Fredoka',system-ui,sans-serif;color:var(--ink);
+    background:linear-gradient(160deg,#fef6ff 0%,#eef7ff 50%,#f0fff8 100%) fixed;
+    min-height:100vh;min-height:100dvh;overflow-x:hidden;
+    touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  }
+  .blob{position:fixed;border-radius:50%;filter:blur(2px);opacity:.55;z-index:0;pointer-events:none}
+  .b1{width:220px;height:220px;background:var(--pink);top:-60px;left:-70px}
+  .b2{width:180px;height:180px;background:var(--blue);top:30%;right:-80px}
+  .b3{width:240px;height:240px;background:var(--mint);bottom:-90px;left:-40px}
+
+  .app{
+    position:relative;z-index:1;max-width:520px;margin:0 auto;
+    padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 48px);
+  }
+  .screen{display:none;flex-direction:column;align-items:center;animation:pop .35s ease}
+  .screen.active{display:flex}
+  @keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  h1{font-size:42px;margin:6px 0 0;font-weight:700;text-align:center;line-height:1.05}
+  h1 span{display:block;font-size:26px;font-weight:600;margin-top:4px}
+  .hero{font-size:60px;line-height:1}
+  .sub{color:var(--ink-soft);font-size:18px;margin:8px 0 20px;text-align:center}
+
+  .panel{width:100%;background:rgba(255,255,255,.78);border-radius:28px;padding:20px;margin-bottom:16px;box-shadow:0 6px 0 rgba(74,64,99,.06),0 12px 30px rgba(74,64,99,.06)}
+  .label{font-size:19px;font-weight:600;margin:0 0 12px;text-align:center}
+
+  button{font-family:'Fredoka',system-ui,sans-serif;color:var(--ink);cursor:pointer;border:none}
+  .counter{display:flex;align-items:center;justify-content:center;gap:18px}
+  .round{width:64px;height:64px;border-radius:50%;font-size:34px;font-weight:700;box-shadow:0 5px 0 rgba(74,64,99,.15)}
+  .round:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(74,64,99,.15)}
+  .minus{background:var(--blue)}
+  .plus{background:var(--pink)}
+  .count{font-size:64px;font-weight:700;min-width:80px;text-align:center}
+
+  .field{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .field:last-child{margin-bottom:0}
+  .dot{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px}
+  .field input{
+    flex:1;min-width:0;height:52px;border-radius:18px;border:3px solid #e8e2f6;background:var(--white);
+    padding:0 16px;font:500 19px 'Fredoka',system-ui,sans-serif;color:var(--ink);outline:none;
+    user-select:text;-webkit-user-select:text;
+  }
+  .field input:focus{border-color:#c4a8ff}
+  .field input::placeholder{color:#b9b2cc}
+
+  .btn{width:100%;min-height:62px;border-radius:999px;font-size:23px;font-weight:600;background:var(--pink-d);box-shadow:0 6px 0 rgba(74,64,99,.18)}
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(74,64,99,.18)}
+  .btn.secondary{background:var(--white)}
+  button:disabled{opacity:.4;cursor:default}
+  button:disabled:active{transform:none}
+  .hint{min-height:24px;margin:10px 0 0;color:var(--ink-soft);font-size:16px;text-align:center}
+
+  .wheelwrap{
+    position:relative;margin:26px 0 30px;
+    width:min(calc(100vw - 32px),460px,62vh);
+    width:min(calc(100vw - 32px),460px,62dvh);
+    aspect-ratio:1/1;
+  }
+  #wheel{display:block;width:100%;height:100%;border-radius:50%;box-shadow:0 14px 34px rgba(74,64,99,.2);will-change:transform;cursor:pointer}
+  .pointer{position:absolute;left:50%;top:-18px;width:44px;height:54px;margin-left:-22px;z-index:3;transform-origin:50% 25%;filter:drop-shadow(0 4px 3px rgba(74,64,99,.3))}
+  .pointer.tick{animation:tick .12s ease-out}
+  @keyframes tick{0%{transform:rotate(-18deg)}100%{transform:rotate(0)}}
+  .hub{
+    position:absolute;left:50%;top:50%;width:21%;height:21%;transform:translate(-50%,-50%);z-index:2;
+    border-radius:50%;background:var(--white);border:5px solid var(--ink);font-size:clamp(15px,4.4vw,21px);font-weight:700;padding:0;
+  }
+  .hub:disabled{opacity:1}
+  #wheelScreen .btn{margin-bottom:14px}
+
+  .overlay{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(74,64,99,.45)}
+  .overlay.active{display:flex}
+  .card{width:100%;max-width:420px;max-height:100%;overflow-y:auto;background:var(--white);border-radius:32px;padding:26px 22px;text-align:center;animation:bounce .45s cubic-bezier(.3,1.5,.5,1)}
+  @keyframes bounce{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+  .card .hero{font-size:64px}
+  .result{margin:14px 0 22px;padding:22px 14px;border-radius:22px;font-size:38px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+  .card .btn{margin-top:14px}
+  .card .btn.secondary{border:3px solid #e8e2f6}
+  #confetti{position:fixed;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+<main class="app">
+  <section class="screen active" id="setupScreen">
+    <div class="hero">🎡</div>
+    <h1>Glücksrad<span>mit Ella</span></h1>
+    <p class="sub">Was soll auf das Rad?</p>
+    <div class="panel">
+      <p class="label">Wie viele Felder?</p>
+      <div class="counter">
+        <button type="button" class="round minus" id="minus" aria-label="Weniger Felder">−</button>
+        <div class="count" id="count" aria-live="polite">4</div>
+        <button type="button" class="round plus" id="plus" aria-label="Mehr Felder">+</button>
+      </div>
+    </div>
+    <div class="panel" id="fields"></div>
+    <button type="button" class="btn" id="go">Zum Glücksrad 🎡</button>
+    <p class="hint" id="hint"></p>
+  </section>
+
+  <section class="screen" id="wheelScreen">
+    <h1>Glücksrad</h1>
+    <div class="wheelwrap">
+      <svg class="pointer" id="pointer" viewBox="-2 -2 48 58" aria-hidden="true">
+        <path d="M22 52 L6 26 A18 18 0 1 1 38 26 Z" fill="#ff5f9e" stroke="#4a4063" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="22" cy="18" r="5" fill="#fffdfa"/>
+      </svg>
+      <canvas id="wheel" role="img" aria-label="Glücksrad"></canvas>
+      <button type="button" class="hub" id="hub">LOS!</button>
+    </div>
+    <button type="button" class="btn" id="spin">Drehen! 🍀</button>
+    <button type="button" class="btn secondary" id="back">Felder ändern ✏️</button>
+  </section>
+</main>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="resultText">
+  <div class="card">
+    <div class="hero">🎉</div>
+    <div class="result" id="resultText"></div>
+    <button type="button" class="btn" id="again">Nochmal drehen 🍀</button>
+    <button type="button" class="btn secondary" id="edit">Felder ändern ✏️</button>
+  </div>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(function(){
+  var MIN = 2, MAX = 20, MAXLEN = 20;
+  var COLORS = ['#ffb3d1','#ffe270','#a8e8d0','#a9d4ff','#d3bcff','#ffc4a0'];
+  var $ = function(id){ return document.getElementById(id); };
+
+  var count = 4;
+  try{
+    var saved = parseInt(localStorage.getItem('gluecksrad-count'), 10);
+    if(saved >= MIN && saved <= MAX) count = saved;
+  }catch(e){}
+
+  var values = [];      // keeps typed text, also when the count is lowered and raised again
+  var items = [];
+  var rotation = 0;     // degrees, clockwise
+  var spinning = false;
+
+  function colorAt(i, n){
+    // the last slice must not have the same colour as the first one
+    if(i === n - 1 && i % COLORS.length === 0 && n > 1) return COLORS[3];
+    return COLORS[i % COLORS.length];
+  }
+
+  /* ---------- setup screen ---------- */
+  function renderFields(){
+    var box = $('fields');
+    while(box.children.length > count) box.removeChild(box.lastChild);
+    while(box.children.length < count) box.appendChild(makeField(box.children.length));
+    for(var i = 0; i < count; i++){
+      var row = box.children[i];
+      row.firstChild.style.background = colorAt(i, count);
+      row.lastChild.setAttribute('enterkeyhint', i === count - 1 ? 'done' : 'next');
+    }
+    $('count').textContent = count;
+    $('minus').disabled = count <= MIN;
+    $('plus').disabled = count >= MAX;
+    checkReady();
+  }
+
+  function makeField(i){
+    var row = document.createElement('div');
+    row.className = 'field';
+    var dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.textContent = i + 1;
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = MAXLEN;
+    input.placeholder = 'Feld ' + (i + 1);
+    input.setAttribute('aria-label', 'Feld ' + (i + 1));
+    input.autocomplete = 'off';
+    input.value = values[i] || '';
+    input.addEventListener('input', function(){ values[i] = input.value; checkReady(); });
+    input.addEventListener('keydown', function(e){
+      if(e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      var next = row.nextSibling;
+      if(next) next.lastChild.focus(); else input.blur();
+    });
+    row.appendChild(dot);
+    row.appendChild(input);
+    return row;
+  }
+
+  function emptyCount(){
+    var n = 0;
+    for(var i = 0; i < count; i++) if(!(values[i] || '').trim()) n++;
+    return n;
+  }
+
+  function checkReady(){
+    var n = emptyCount();
+    $('go').disabled = n > 0;
+    $('hint').textContent = n === 0 ? '' : (n === 1 ? 'Noch 1 Feld ist leer' : 'Noch ' + n + ' Felder sind leer');
+  }
+
+  function setCount(n){
+    count = Math.min(MAX, Math.max(MIN, n));
+    try{ localStorage.setItem('gluecksrad-count', count); }catch(e){}
+    renderFields();
+  }
+
+  function show(id){
+    $('setupScreen').classList.toggle('active', id === 'setupScreen');
+    $('wheelScreen').classList.toggle('active', id === 'wheelScreen');
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- wheel ---------- */
+  function drawWheel(){
+    var canvas = $('wheel');
+    var size = canvas.clientWidth;
+    if(!size) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = canvas.height = Math.round(size * dpr);
+    var ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    var c = size / 2, r = c - 2, n = items.length, slice = Math.PI * 2 / n;
+
+    for(var i = 0; i < n; i++){
+      var start = -Math.PI / 2 + i * slice;
+      ctx.beginPath();
+      ctx.moveTo(c, c);
+      ctx.arc(c, c, r, start, start + slice);
+      ctx.closePath();
+      ctx.fillStyle = colorAt(i, n);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fffdfa';
+      ctx.stroke();
+
+      // label along the middle of the slice, from the rim towards the centre
+      var outer = r - 16, inner = size * 0.135;
+      var maxWidth = outer - inner;
+      var fontSize = Math.min(26, Math.max(11, slice * r * 0.45));
+      var text = items[i];
+      var setFont = function(){ ctx.font = '600 ' + fontSize + 'px Fredoka, system-ui, sans-serif'; };
+      setFont();
+      while(ctx.measureText(text).width > maxWidth && fontSize > 12){ fontSize -= 1; setFont(); }
+      if(ctx.measureText(text).width > maxWidth){
+        var chars = Array.from(text);
+        while(chars.length > 1 && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop();
+        text = chars.join('') + '…';
+      }
+      ctx.save();
+      ctx.translate(c, c);
+      ctx.rotate(start + slice / 2);
+      ctx.fillStyle = '#3d3455';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, outer, 0);
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(c, c, r - 3, 0, Math.PI * 2);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#4a4063';
+    ctx.stroke();
+    for(var p = 0; p < 24; p++){
+      var a = p * Math.PI / 12;
+      ctx.beginPath();
+      ctx.arc(c + Math.cos(a) * (r - 3), c + Math.sin(a) * (r - 3), 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#fffdfa';
+      ctx.fill();
+    }
+  }
+
+  function applyRotation(){ $('wheel').style.transform = 'rotate(' + rotation + 'deg)'; }
+
+  // fair random number in [0, 1)
+  function random(){
+    if(window.crypto && crypto.getRandomValues){
+      var a = new Uint32Array(1);
+      crypto.getRandomValues(a);
+      return a[0] / 4294967296;
+    }
+    return Math.random();
+  }
+
+  // which slice is under the pointer (top) at a given rotation
+  function sliceAt(deg){
+    var angle = ((360 - (deg % 360)) % 360 + 360) % 360;
+    return Math.floor(angle / (360 / items.length)) % items.length;
+  }
+
+  function setBusy(b){
+    spinning = b;
+    $('spin').disabled = b;
+    $('hub').disabled = b;
+    $('back').disabled = b;
+  }
+
+  function spin(){
+    if(spinning) return;
+    setBusy(true);
+    stopConfetti();
+
+    var step = 360 / items.length;
+    var winner = Math.floor(random() * items.length);
+    var inside = 0.12 + random() * 0.76;               // never stop right on a border line
+    var target = (360 - (winner + inside) * step) % 360;
+    var current = ((rotation % 360) + 360) % 360;
+    var turns = 6 + Math.floor(random() * 3);
+    var from = rotation;
+    var distance = turns * 360 + ((target - current + 360) % 360);
+    var duration = 5200 + random() * 1200;
+    var t0 = null, last = sliceAt(from), lastTick = 0;
+
+    function frame(now){
+      if(t0 === null) t0 = now;
+      var t = Math.min(1, (now - t0) / duration);
+      var eased = 1 - Math.pow(1 - t, 4);              // fast start, long slow ending
+      rotation = from + distance * eased;
+      applyRotation();
+      var s = sliceAt(rotation);
+      if(s !== last && now - lastTick > 90){
+        var ptr = $('pointer');
+        ptr.classList.remove('tick');
+        void ptr.getBoundingClientRect();
+        ptr.classList.add('tick');
+        lastTick = now;
+      }
+      last = s;
+      if(t < 1) requestAnimationFrame(frame);
+      else setTimeout(function(){ showResult(sliceAt(rotation)); }, 600);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function showResult(i){
+    var el = $('resultText');
+    el.textContent = items[i];
+    el.style.background = colorAt(i, items.length);
+    $('overlay').classList.add('active');
+    startConfetti();
+  }
+
+  function closeResult(){
+    $('overlay').classList.remove('active');
+    stopConfetti();
+    setBusy(false);
+  }
+
+  /* ---------- confetti ---------- */
+  var confettiFrame = 0;
+  function startConfetti(){
+    var cv = $('confetti'), ctx = cv.getContext('2d');
+    var w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = w; cv.height = h;
+    var colors = ['#ff5f9e','#ffd23f','#4fd1a5','#5aa9ff','#a981ff','#ff9a62'];
+    var bits = [];
+    for(var i = 0; i < 130; i++){
+      bits.push({x:Math.random() * w, y:-20 - Math.random() * h * 0.6, vx:(Math.random() - .5) * 2,
+        vy:2 + Math.random() * 3.5, s:6 + Math.random() * 7, a:Math.random() * 6, va:(Math.random() - .5) * .25,
+        c:colors[i % colors.length]});
+    }
+    var began = Date.now();
+    (function draw(){
+      ctx.clearRect(0, 0, w, h);
+      bits.forEach(function(b){
+        b.x += b.vx; b.y += b.vy; b.a += b.va;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+        ctx.fillStyle = b.c; ctx.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2);
+        ctx.restore();
+      });
+      if(Date.now() - began < 4500) confettiFrame = requestAnimationFrame(draw);
+      else ctx.clearRect(0, 0, w, h);
+    })();
+  }
+  function stopConfetti(){
+    cancelAnimationFrame(confettiFrame);
+    var cv = $('confetti');
+    cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+  }
+
+  /* ---------- events ---------- */
+  $('minus').addEventListener('click', function(){ setCount(count - 1); });
+  $('plus').addEventListener('click', function(){ setCount(count + 1); });
+  $('go').addEventListener('click', function(){
+    if(emptyCount() > 0) return;
+    items = [];
+    for(var i = 0; i < count; i++) items.push(values[i].trim());
+    if(document.activeElement) document.activeElement.blur();
+    rotation = 0;
+    applyRotation();
+    show('wheelScreen');
+    drawWheel();
+    if(document.fonts && document.fonts.load) document.fonts.load('600 20px Fredoka').then(drawWheel, function(){});
+  });
+  $('spin').addEventListener('click', spin);
+  $('hub').addEventListener('click', spin);
+  $('wheel').addEventListener('click', spin);
+  $('back').addEventListener('click', function(){ if(!spinning) show('setupScreen'); });
+  $('again').addEventListener('click', function(){ closeResult(); spin(); });
+  $('edit').addEventListener('click', function(){ closeResult(); show('setupScreen'); });
+  window.addEventListener('resize', function(){ if($('wheelScreen').classList.contains('active')) drawWheel(); });
+
+  renderFields();
+})();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+</script>
+</body>
+</html>
